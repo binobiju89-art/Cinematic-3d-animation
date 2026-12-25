@@ -1,0 +1,6 @@
+{
+  "name": "Cinematic AI Studio",
+  "description": "AI video creator, ad maker, voice and music studio, and multi-track video editor powered by Gemini and Firebase.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

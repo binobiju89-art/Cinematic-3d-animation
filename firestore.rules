@@ -1,0 +1,179 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Helper Primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isTimestampInPastOrNow(val) {
+      return val is timestamp && val <= request.time;
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidProject(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+        data.type in ['VIDEO', 'AD', 'EDITOR'] &&
+        data.aspectRatio in ['PORTRAIT', 'LANDSCAPE', 'SQUARE'] &&
+        data.resolution in ['HD_720', 'FHD_1080'] &&
+        data.durationSec is int && data.durationSec >= 1 && data.durationSec <= 3600 &&
+        data.thumbnailKey is string && data.thumbnailKey.size() <= 64 &&
+        (!('thumbnailUri' in data) || (data.thumbnailUri is string && data.thumbnailUri.size() <= 1024)) &&
+        data.promptSummary is string && data.promptSummary.size() <= 4000 &&
+        data.styleName is string && data.styleName.size() <= 100 &&
+        data.clips is list && data.clips.size() <= 100 &&
+        (data.clips.size() == 0 || data.clips[0] is map);
+    }
+
+    function isValidHistoryItem(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+        (!('projectId' in data) || (data.projectId is string && data.projectId.size() <= 128)) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.kind is string && data.kind.size() >= 1 && data.kind.size() <= 40 &&
+        data.status is string && data.status.size() >= 1 && data.status.size() <= 40 &&
+        data.detail is string && data.detail.size() <= 2000 &&
+        (!('outputPath' in data) || (data.outputPath is string && data.outputPath.size() <= 1024));
+    }
+
+    function isValidAudioClip(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.kind in ['RECORDING', 'IMPORTED', 'VOICEOVER'] &&
+        data.filePath is string && data.filePath.size() >= 1 && data.filePath.size() <= 1024 &&
+        data.durationMs is int && data.durationMs >= 0 && data.durationMs <= 3600000 &&
+        data.notes is string && data.notes.size() <= 500;
+    }
+
+    function isValidDailyUsage(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+        data.aiDraftsUsed is int && data.aiDraftsUsed >= 0 && data.aiDraftsUsed <= 10000 &&
+        data.videoJobsQueued is int && data.videoJobsQueued >= 0 && data.videoJobsQueued <= 10000 &&
+        data.adScriptsUsed is int && data.adScriptsUsed >= 0 && data.adScriptsUsed <= 10000 &&
+        data.audioRendersUsed is int && data.audioRendersUsed >= 0 && data.audioRendersUsed <= 10000 &&
+        data.exportsUsed is int && data.exportsUsed >= 0 && data.exportsUsed <= 10000;
+    }
+
+    // 4. Per-User Subcollections
+    match /users/{userId}/projects/{projectId} {
+      allow get: if isOwner(userId) && isValidId(projectId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(projectId) &&
+        isValidProject(incoming()) &&
+        incoming().keys().hasAll([
+          'userId', 'title', 'type', 'aspectRatio', 'resolution', 'durationSec',
+          'thumbnailKey', 'promptSummary', 'styleName', 'clips', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'title', 'type', 'aspectRatio', 'resolution', 'durationSec',
+          'thumbnailKey', 'thumbnailUri', 'promptSummary', 'styleName', 'clips', 'createdAt', 'updatedAt'
+        ]) &&
+        isTimestampInPastOrNow(incoming().createdAt) &&
+        isTimestampInPastOrNow(incoming().updatedAt);
+
+      allow update: if isValidProject(incoming()) &&
+        isOwner(userId) &&
+        isValidId(projectId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        isTimestampInPastOrNow(incoming().updatedAt) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'type', 'aspectRatio', 'resolution', 'durationSec',
+          'thumbnailKey', 'thumbnailUri', 'promptSummary', 'styleName', 'clips', 'updatedAt'
+        ]);
+
+      allow delete: if isOwner(userId) && isValidId(projectId);
+    }
+
+    match /users/{userId}/history/{historyId} {
+      allow get: if isOwner(userId) && isValidId(historyId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(historyId) &&
+        isValidHistoryItem(incoming()) &&
+        incoming().keys().hasAll(['userId', 'title', 'kind', 'status', 'detail', 'createdAt']) &&
+        incoming().keys().hasOnly(['userId', 'projectId', 'title', 'kind', 'status', 'detail', 'outputPath', 'createdAt']) &&
+        isTimestampInPastOrNow(incoming().createdAt);
+
+      allow update: if false;
+      allow delete: if isOwner(userId) && isValidId(historyId);
+    }
+
+    match /users/{userId}/audioClips/{clipId} {
+      allow get: if isOwner(userId) && isValidId(clipId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(clipId) &&
+        isValidAudioClip(incoming()) &&
+        incoming().keys().hasAll(['userId', 'title', 'kind', 'filePath', 'durationMs', 'notes', 'createdAt']) &&
+        incoming().keys().hasOnly(['userId', 'title', 'kind', 'filePath', 'durationMs', 'notes', 'createdAt']) &&
+        isTimestampInPastOrNow(incoming().createdAt);
+
+      allow update: if isValidAudioClip(incoming()) &&
+        isOwner(userId) &&
+        isValidId(clipId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'notes']);
+
+      allow delete: if isOwner(userId) && isValidId(clipId);
+    }
+
+    match /users/{userId}/usage/{dateKey} {
+      allow get: if isOwner(userId) && isValidId(dateKey);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(dateKey) &&
+        isValidDailyUsage(incoming()) &&
+        incoming().keys().hasAll([
+          'userId', 'aiDraftsUsed', 'videoJobsQueued', 'adScriptsUsed',
+          'audioRendersUsed', 'exportsUsed', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'aiDraftsUsed', 'videoJobsQueued', 'adScriptsUsed',
+          'audioRendersUsed', 'exportsUsed', 'createdAt', 'updatedAt'
+        ]) &&
+        isTimestampInPastOrNow(incoming().createdAt) &&
+        isTimestampInPastOrNow(incoming().updatedAt);
+
+      allow update: if isValidDailyUsage(incoming()) &&
+        isOwner(userId) &&
+        isValidId(dateKey) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        isTimestampInPastOrNow(incoming().updatedAt) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'aiDraftsUsed', 'videoJobsQueued', 'adScriptsUsed',
+          'audioRendersUsed', 'exportsUsed', 'updatedAt'
+        ]);
+
+      allow delete: if isOwner(userId) && isValidId(dateKey);
+    }
+  }
+}

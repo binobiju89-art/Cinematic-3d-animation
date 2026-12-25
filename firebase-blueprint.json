@@ -1,0 +1,230 @@
+{
+  "entities": {
+    "Project": {
+      "title": "Project",
+      "description": "User-owned Cinematic AI Studio video, ad, or editor project metadata and timeline clips.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "title": {
+          "type": "string",
+          "description": "Project title (1-80 characters)."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["VIDEO", "AD", "EDITOR"],
+          "description": "Project category."
+        },
+        "aspectRatio": {
+          "type": "string",
+          "enum": ["PORTRAIT", "LANDSCAPE", "SQUARE"],
+          "description": "Canvas aspect ratio enum name."
+        },
+        "resolution": {
+          "type": "string",
+          "enum": ["HD_720", "FHD_1080"],
+          "description": "Target export resolution enum name."
+        },
+        "durationSec": {
+          "type": "integer",
+          "description": "Total project duration in seconds."
+        },
+        "thumbnailKey": {
+          "type": "string",
+          "description": "Local bundled thumbnail key."
+        },
+        "thumbnailUri": {
+          "type": "string",
+          "description": "Optional selected media URI string."
+        },
+        "promptSummary": {
+          "type": "string",
+          "description": "Prompt or tagline summary."
+        },
+        "styleName": {
+          "type": "string",
+          "description": "Visual style or template label."
+        },
+        "clips": {
+          "type": "array",
+          "description": "Ordered list of timeline clip maps (bounded to 100 clips)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on creation via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated on edits via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "type",
+        "aspectRatio",
+        "resolution",
+        "durationSec",
+        "thumbnailKey",
+        "promptSummary",
+        "styleName",
+        "clips",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "HistoryItem": {
+      "title": "HistoryItem",
+      "description": "Generation, ad script, recording, or frame export history entry.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Optional related project document ID."
+        },
+        "title": {
+          "type": "string",
+          "description": "History item title."
+        },
+        "kind": {
+          "type": "string",
+          "description": "Entry kind such as VIDEO_DRAFT, AD_SCRIPT, FRAME_EXPORT, RECORDING."
+        },
+        "status": {
+          "type": "string",
+          "description": "Status code."
+        },
+        "detail": {
+          "type": "string",
+          "description": "Human-readable detail summary."
+        },
+        "outputPath": {
+          "type": "string",
+          "description": "Optional local file output path."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on creation via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "title", "kind", "status", "detail", "createdAt"]
+    },
+    "AudioClip": {
+      "title": "AudioClip",
+      "description": "Metadata for a user voice recording or imported audio clip.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "title": {
+          "type": "string",
+          "description": "Clip display title."
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["RECORDING", "IMPORTED", "VOICEOVER"],
+          "description": "Clip source kind."
+        },
+        "filePath": {
+          "type": "string",
+          "description": "Device-local file path or content URI."
+        },
+        "durationMs": {
+          "type": "integer",
+          "description": "Duration in milliseconds."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional notes."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on creation via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "title", "kind", "filePath", "durationMs", "notes", "createdAt"]
+    },
+    "DailyUsage": {
+      "title": "DailyUsage",
+      "description": "Per-day quota counters for AI drafts, video jobs, ad scripts, audio renders, and exports.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "aiDraftsUsed": {
+          "type": "integer",
+          "description": "AI drafts generated today."
+        },
+        "videoJobsQueued": {
+          "type": "integer",
+          "description": "Video blueprint jobs created today."
+        },
+        "adScriptsUsed": {
+          "type": "integer",
+          "description": "Ad packages generated today."
+        },
+        "audioRendersUsed": {
+          "type": "integer",
+          "description": "TTS audio previews today."
+        },
+        "exportsUsed": {
+          "type": "integer",
+          "description": "Composed frame exports today."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on creation via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated on increments via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "aiDraftsUsed",
+        "videoJobsQueued",
+        "adScriptsUsed",
+        "audioRendersUsed",
+        "exportsUsed",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "Project" },
+      "description": "Per-user projects and multi-track timeline clips."
+    },
+    "/users/{userId}/history/{historyId}": {
+      "schema": { "$ref": "HistoryItem" },
+      "description": "Per-user generation and export history."
+    },
+    "/users/{userId}/audioClips/{clipId}": {
+      "schema": { "$ref": "AudioClip" },
+      "description": "Per-user audio clip metadata."
+    },
+    "/users/{userId}/usage/{dateKey}": {
+      "schema": { "$ref": "DailyUsage" },
+      "description": "Per-user daily quota usage document keyed by yyyy-MM-dd."
+    }
+  }
+}

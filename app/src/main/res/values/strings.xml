@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Cinematic AI Studio</string>
+    <string name="cd_hero_banner">Cinematic AI Studio hero production banner</string>
+    <string name="cd_project_thumbnail">Project thumbnail</string>
+    <string name="cd_app_logo">Cinematic AI Studio emblem</string>
+    <string name="notice_ai_firebase_required">Connected to Gemini via Firebase AI Logic (protected by App Check).</string>
+    <string name="notice_video_provider_missing">External MP4 video renderer not connected yet. Gemini drafts prompts &amp; storyboards, and the Editor exports PNG frames.</string>
+    <string name="notice_local_storage">Projects, history, and quotas sync privately to your Google account in Cloud Firestore.</string>
+</resources>
